@@ -27,14 +27,6 @@ export interface GetEventsResponse {
   cursor?: string;
 }
 
-export interface SorobanHealth {
-  status?: string;
-  latestLedger?: number;
-  /** Oldest ledger still inside the RPC retention window. */
-  oldestLedger?: number;
-  ledgerRetentionWindow?: number;
-}
-
 /**
  * Minimal JSON-RPC client for Soroban transaction, simulation and event calls.
  * The base URL comes from SOROBAN_RPC_URL (testnet by default).
@@ -47,13 +39,11 @@ export class SorobanRpcClient {
   private async request(
     method: string,
     params: Record<string, unknown>,
-    signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {
     const response = await fetch(this.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-      ...(signal ? { signal } : {}),
     });
     if (!response.ok) {
       throw new Error(`Soroban RPC ${method} failed with status ${response.status}`);
@@ -224,7 +214,6 @@ export class SorobanRpcClient {
     contractIds?: string[];
     topics?: string[][];
     limit?: number;
-    signal?: AbortSignal;
   }): Promise<GetEventsResponse> {
     const filters: Record<string, unknown> = {};
     if (params.contractIds?.length) filters.contractIds = params.contractIds;
@@ -241,7 +230,7 @@ export class SorobanRpcClient {
       requestParams.startLedger = params.startLedger;
     }
 
-    const result = await this.request('getEvents', requestParams, params.signal);
+    const result = await this.request('getEvents', requestParams);
     const rpcEvents = Array.isArray(result.events) ? result.events : [];
     const events: SorobanEventRecord[] = rpcEvents
       .filter((event): event is Record<string, unknown> => (
@@ -282,19 +271,6 @@ export class SorobanRpcClient {
       latestLedger:
         typeof result.latestLedger === 'number' ? result.latestLedger : undefined,
       ...(nextCursor ? { cursor: nextCursor } : {}),
-    };
-  }
-
-  /** `getHealth` reports the ledger retention window (`oldestLedger`). */
-  async getHealth(signal?: AbortSignal): Promise<SorobanHealth> {
-    const result = await this.request('getHealth', {}, signal);
-    return {
-      ...(typeof result.status === 'string' ? { status: result.status } : {}),
-      ...(typeof result.latestLedger === 'number' ? { latestLedger: result.latestLedger } : {}),
-      ...(typeof result.oldestLedger === 'number' ? { oldestLedger: result.oldestLedger } : {}),
-      ...(typeof result.ledgerRetentionWindow === 'number'
-        ? { ledgerRetentionWindow: result.ledgerRetentionWindow }
-        : {}),
     };
   }
 }
