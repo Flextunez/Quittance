@@ -57,7 +57,7 @@ use alloc::vec::Vec as StdVec;
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, Address, Bytes, BytesN, Env,
-    IntoVal, String, Symbol, Vec,
+    IntoVal, String, Symbol, Val, Vec,
 };
 
 use crate::domain::DomainSeparator;
@@ -71,6 +71,9 @@ pub const DIGEST_LEN: usize = 32;
 pub const TTL_THRESHOLD: u32 = 30 * 17_280;
 /// TTL (in ledgers) a stored entry is extended to on write / read.
 pub const TTL_EXTEND_TO: u32 = 90 * 17_280;
+
+/// Event name emitted by a successful `anchor` call.
+pub const ANCHORED_EVENT: &str = "anchored";
 
 /// Human-readable contract code version returned by [`QuittanceAnchor::version`].
 pub const CODE_VERSION: &str = "0.2.0";
@@ -1086,7 +1089,6 @@ mod tests {
     fn digest_bytes(env: &Env) -> Bytes {
         Bytes::from_array(env, &[0xab; DIGEST_LEN])
     }
-
 
     /// Decode every emitted contract event into SDK `(topics, data)` values.
     fn emitted_events(env: &Env) -> std::vec::Vec<(Vec<Val>, Val)> {
